@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LAMINA — 3D→2D→3D CAD Decomposition Studio</title>
+<style>
+  :root {
+    --bg: #090c10;
+    --surface: #11161f;
+    --surface-2: #161d28;
+    --surface-3: #1c2432;
+    --border: #1e2836;
+    --border-hi: #304056;
+    --text: #eef3f9;
+    --muted: #8b9bb0;
+    --dim: #627287;
+    --emerald: #34d399;
+    --emerald-bg: rgba(52, 211, 153, 0.11);
+    --emerald-bd: rgba(52, 211, 153, 0.36);
+    --brass: #d4a259;
+    --brass-bg: rgba(212, 162, 89, 0.12);
+    --brass-bd: rgba(212, 162, 89, 0.4);
+    --warn: #f5b942;
+    --warn-bg: rgba(245, 185, 66, 0.12);
+    --fail: #f87171;
+    --fail-bg: rgba(248, 113, 113, 0.12);
+    --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
+    --sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg);
+    background-image:
+      linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+    background-size: 32px 32px;
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.52;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: var(--emerald); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .hidden { display: none !important; }
+
+  /* Sticky Top Navigation */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    backdrop-filter: blur(12px);
+    background: rgba(9, 12, 16, 0.86);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo-box {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(145deg, rgba(52, 211, 153, 0.18), rgba(212, 162, 89, 0.14));
+    border: 1px solid var(--border-hi);
+    display: grid;
+    place-items: center;
+    color: var(--emerald);
+    flex-shrink: 0;
+  }
+  .brand-title {
+    font-size: 1.05rem;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    line-height: 1.15;
+  }
+  .brand-sub {
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .nav-link {
+    padding: 6px 12px;
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 550;
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+  .nav-link:hover {
+    color: var(--text);
+    background: var(--surface-2);
+    text-decoration: none;
+  }
+  .status-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--dim);
+  }
+  .dot.live {
+    background: var(--emerald);
+    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
+  }
+  .dot.off { background: var(--fail); }
+
+  /* Main Container */
+  .wrap {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 28px 24px 68px;
+  }
+
+  .hero-strip {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .hero-kicker {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--emerald);
+    margin-bottom: 6px;
+  }
+  .hero-h1 {
+    margin: 0;
+    font-size: 1.65rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .hero-desc {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+    max-width: 680px;
+  }
+
+  /* Surface Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+  }
+  .card-title {
+    margin: 0 0 14px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--brass);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* 2-Column Workspace Grid */
+  .workspace-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 18px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 900px) {
+    .workspace-grid { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+  }
+
+  .dropzone {
+    height: 100%;
+    min-height: 280px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    border: 1.5px dashed var(--border-hi);
+    border-radius: 12px;
+    background:
+      radial-gradient(circle at 50% 0%, rgba(52, 211, 153, 0.08), transparent 65%),
+      linear-gradient(180deg, var(--surface-2), rgba(14, 18, 25, 0.9));
+    padding: 28px 22px;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+  }
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--emerald);
+    background:
+      radial-gradient(circle at 50% 0%, rgba(52, 211, 153, 0.15), transparent 70%),
+      linear-gradient(180deg, #182230, #10161f);
+  }
+  .dropzone.dragover { transform: scale(0.995); }
+  .dz-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 13px;
+    background: var(--emerald-bg);
+    border: 1px solid var(--emerald-bd);
+    color: var(--emerald);
+    display: grid;
+    place-items: center;
+    margin-bottom: 14px;
+  }
+  .dz-title {
+    font-size: 1.06rem;
+    font-weight: 680;
+    margin-bottom: 5px;
+  }
+  .dz-sub {
+    font-size: 0.86rem;
+    color: var(--muted);
+    max-width: 420px;
+    margin-bottom: 14px;
+  }
+  .fmt-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  .fmt-chip {
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.75);
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 0.73rem;
+    color: var(--muted);
+  }
+  .dz-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .file-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border-hi);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--text);
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 15px;
+    border-radius: 9px;
+    border: 1px solid var(--border-hi);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    text-decoration: none;
+  }
+  .btn:hover { background: var(--surface-3); border-color: #4b5e79; text-decoration: none; }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--emerald);
+    border-color: var(--emerald);
+    color: #052215;
+    font-weight: 700;
+  }
+  .btn-primary:hover { background: #4ae0a8; border-color: #4ae0a8; }
+  .btn-brass {
+    background: var(--brass-bg);
+    border-color: var(--brass-bd);
+    color: var(--brass);
+  }
+  .btn-brass:hover { background: rgba(212, 162, 89, 0.22); border-color: var(--brass); }
+
+  /* Configuration Panel */
+  .cfg-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .field label {
+    display: block;
+    font-size: 0.76rem;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .field select, .field input[type="number"] {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-hi);
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.84rem;
+  }
+  .field select:focus, .field input[type="number"]:focus {
+    outline: none;
+    border-color: var(--emerald);
+  }
+  .toggles {
+    display: grid;
+    gap: 9px;
+    margin-top: 14px;
+  }
+  .toggle-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    cursor: pointer;
+    user-select: none;
+  }
+  .toggle-row:hover { border-color: var(--border-hi); }
+  .toggle-row input {
+    margin-top: 3px;
+    width: 15px;
+    height: 15px;
+    accent-color: var(--emerald);
+    flex-shrink: 0;
+  }
+  .toggle-title { font-size: 0.84rem; font-weight: 600; color: var(--text); }
+  .toggle-hint { font-size: 0.75rem; color: var(--muted); }
+
+  /* Recent Bar */
+  .recent-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .recent-pill {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+  .recent-pill:hover, .recent-pill.active {
+    border-color: var(--emerald);
+    color: var(--text);
+  }
+
+  /* Progress & Log */
+  .prog-card { margin-bottom: 18px; }
+  .prog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .prog-stage { font-weight: 650; font-size: 0.94rem; }
+  .prog-pct { font-family: var(--mono); color: var(--emerald); font-weight: 700; }
+  .bar-bg {
+    width: 100%;
+    height: 9px;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--emerald), var(--brass));
+    transition: width 0.25s ease;
+  }
+  .logbox {
+    background: #06080b;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+    font-family: var(--mono);
+    font-size: 0.77rem;
+    color: #b7c5d8;
+    max-height: 185px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .err-box {
+    background: var(--fail-bg);
+    border: 1px solid rgba(248, 113, 113, 0.45);
+    color: #fecaca;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 18px;
+    font-size: 0.88rem;
+  }
+
+  /* Results Dashboard */
+  .verdict-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+    padding: 18px 20px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    margin-bottom: 16px;
+  }
+  .verdict-banner.PASS { border-color: var(--emerald-bd); background: linear-gradient(90deg, rgba(52,211,153,0.10), var(--surface) 60%); }
+  .verdict-banner.WARN { border-color: rgba(245,185,66,0.42); background: linear-gradient(90deg, rgba(245,185,66,0.10), var(--surface) 60%); }
+  .verdict-banner.FAIL { border-color: rgba(248,113,113,0.42); background: linear-gradient(90deg, rgba(248,113,113,0.10), var(--surface) 60%); }
+  .badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 0.79rem;
+    font-weight: 750;
+    letter-spacing: 0.05em;
+  }
+  .badge.PASS { background: var(--emerald-bg); color: var(--emerald); border: 1px solid var(--emerald-bd); }
+  .badge.WARN { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(245,185,66,0.4); }
+  .badge.FAIL { background: var(--fail-bg); color: var(--fail); border: 1px solid rgba(248,113,113,0.4); }
+
+  .headline-stats { display: flex; gap: 20px; flex-wrap: wrap; }
+  .hstat { min-width: 82px; }
+  .hstat .k { font-size: 0.71rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .hstat .v { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 1.06rem; font-weight: 700; }
+
+  .actions-bar { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 16px; }
+
+  .tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+  .tab {
+    padding: 7px 13px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tab:hover { color: var(--text); background: var(--surface-2); }
+  .tab.active { color: var(--text); background: var(--surface-2); border-color: var(--border-hi); }
+
+  .panel img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #0c0f12;
+  }
+  .svg-frame {
+    max-width: 680px;
+    margin: 0 auto;
+    background: #0c0f12;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .viewer-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+  iframe.viewer {
+    width: 100%;
+    height: 640px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #0c0f12;
+  }
+  .howto {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    font-size: 0.85rem;
+  }
+  .howto ol { margin: 6px 0 0 18px; padding: 0; color: var(--muted); }
+  .howto strong { color: var(--text); }
+  pre.codebox {
+    margin: 0;
+    background: #06080b;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: #c8d6e5;
+    max-height: 440px;
+    overflow: auto;
+  }
+
+  .metro-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+    gap: 14px;
+    margin-top: 16px;
+    margin-bottom: 24px;
+  }
+  .mcard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .mcard h3 {
+    margin: 0 0 10px;
+    font-size: 0.79rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--brass);
+  }
+  .mrow {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(30, 40, 54, 0.7);
+    font-size: 0.83rem;
+  }
+  .mrow:last-child { border-bottom: none; }
+  .mrow .mk { color: var(--muted); }
+  .mrow .mv { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+
+  /* Use Cases & Workflow Sections */
+  .section { margin-top: 40px; }
+  .section-head { margin-bottom: 16px; }
+  .section-head h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 720;
+    letter-spacing: -0.01em;
+  }
+  .section-head p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .uses-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+    gap: 14px;
+  }
+  .use-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 18px;
+    transition: border-color 0.16s ease, transform 0.16s ease;
+  }
+  .use-card:hover {
+    border-color: var(--border-hi);
+    transform: translateY(-2px);
+  }
+  .use-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    background: var(--surface-2);
+    border: 1px solid var(--border-hi);
+    color: var(--emerald);
+    display: grid;
+    place-items: center;
+    margin-bottom: 12px;
+  }
+  .use-card h3 {
+    margin: 0 0 6px;
+    font-size: 0.98rem;
+    font-weight: 680;
+  }
+  .use-card p {
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .tradeoff-box {
+    margin-top: 14px;
+    background: linear-gradient(90deg, rgba(212, 162, 89, 0.08), var(--surface));
+    border: 1px solid var(--brass-bd);
+    border-radius: 12px;
+    padding: 15px 18px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    font-size: 0.85rem;
+  }
+  @media (max-width: 760px) { .tradeoff-box { grid-template-columns: 1fr; } }
+  .tradeoff-col h4 {
+    margin: 0 0 6px;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .tradeoff-col.good h4 { color: var(--emerald); }
+  .tradeoff-col.limit h4 { color: var(--brass); }
+  .tradeoff-col p { margin: 0; color: var(--muted); }
+
+  .workflow-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+  @media (max-width: 760px) { .workflow-grid { grid-template-columns: 1fr; } }
+  .wf-step {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .wf-num {
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    color: var(--emerald);
+    margin-bottom: 6px;
+  }
+  .wf-step h3 { margin: 0 0 6px; font-size: 0.96rem; }
+  .wf-step p { margin: 0; font-size: 0.84rem; color: var(--muted); }
+
+  footer {
+    margin-top: 48px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.8rem;
+    color: var(--dim);
+  }
+</style>
+</head>
+<body>
+
+<nav class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="logo-box">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+          <polygon points="12 2 21 7 12 12 3 7 12 2"></polygon>
+          <polyline points="3 12 12 17 21 12"></polyline>
+          <polyline points="3 17 12 22 21 17"></polyline>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">LAMINA</div>
+        <div class="brand-sub">Cavalieri 3D→2D→3D CAD Decomposition Studio</div>
+      </div>
+    </div>
+    <div class="nav-links">
+      <a class="nav-link" href="#workspace">Workspace</a>
+      <a class="nav-link" href="#use-cases">Use Cases</a>
+      <a class="nav-link" href="#workflow">Workflow</a>
+    </div>
+    <div class="status-group">
+      <span class="pill">.STEP · .IGES · .BREP · .STL · .OBJ</span>
+      <span class="pill"><span class="dot" id="statusDot"></span><span id="serverStatus">Connecting…</span></span>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div class="hero-strip" id="workspace">
+    <div>
+      <span class="hero-kicker">Precision Slice &amp; Re-Engineering Engine</span>
+      <h1 class="hero-h1">Slice any 3D CAD model into 2D laminae &amp; runnable code</h1>
+      <p class="hero-desc">Drop a CAD file or mesh to run adaptive Cavalieri slicing, generate Autodesk Fusion 360 and standalone Python STL reconstruction scripts, and inspect bidirectional surface accuracy.</p>
+    </div>
+  </div>
+
+  <div class="recent-bar hidden" id="recentBar"></div>
+
+  <section class="workspace-grid">
+    <div class="card">
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Drop 3D CAD or mesh file">
+        <div class="dz-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+        </div>
+        <div class="dz-title">Drop your 3D CAD / Mesh file here</div>
+        <div class="dz-sub">Or click anywhere inside this area to browse from your computer. Processing begins automatically on drop.</div>
+        <div class="fmt-chips">
+          <span class="fmt-chip">.STEP / .STP</span>
+          <span class="fmt-chip">.IGES / .IGS</span>
+          <span class="fmt-chip">.BREP</span>
+          <span class="fmt-chip">.STL</span>
+          <span class="fmt-chip">.OBJ</span>
+        </div>
+        <input type="file" id="fileInput" class="hidden" accept=".step,.stp,.iges,.igs,.brep,.brp,.stl,.obj" />
+        <div class="dz-actions">
+          <span class="file-chip hidden" id="selectedChip"></span>
+          <button type="button" class="btn btn-primary hidden" id="runBtn">Run LAMINA</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Pipeline Configuration</span>
+        <span style="font-family:var(--mono);font-size:0.72rem;color:var(--dim);">Auto defaults recommended</span>
+      </div>
+      <div class="cfg-grid">
+        <div class="field">
+          <label for="optAxis">Slice Axis</label>
+          <select id="optAxis">
+            <option value="auto" selected>Auto (shortest / CAD)</option>
+            <option value="z">Z Axis</option>
+            <option value="y">Y Axis</option>
+            <option value="x">X Axis</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="optTol">Tessellation Tol (mm)</label>
+          <input type="number" id="optTol" min="0.005" max="2.0" step="0.005" value="0.05" />
+        </div>
+        <div class="field">
+          <label for="optLayers">Layers (optional)</label>
+          <input type="number" id="optLayers" min="4" max="2000" placeholder="Auto" />
+        </div>
+        <div class="field">
+          <label for="optGrid">Grid Resolution (optional)</label>
+          <input type="number" id="optGrid" min="16" max="2000" placeholder="Auto" />
+        </div>
+      </div>
+
+      <div class="toggles">
+        <label class="toggle-row">
+          <input type="checkbox" id="optAdaptive" checked />
+          <div>
+            <div class="toggle-title">Adaptive feature-plane alignment</div>
+            <div class="toggle-hint">Snaps slice cuts to horizontal CAD faces &amp; merges prismatic walls.</div>
+          </div>
+        </label>
+        <label class="toggle-row">
+          <input type="checkbox" id="optVerify" checked />
+          <div>
+            <div class="toggle-title">Verify STL output &amp; B-Rep solids</div>
+            <div class="toggle-hint">Executes the Python STL script and simulates Fusion 360 slabs via OpenCASCADE.</div>
+          </div>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <section class="card prog-card hidden" id="progressCard">
+    <div class="prog-head">
+      <span class="prog-stage" id="progStage">Initializing…</span>
+      <span class="prog-pct" id="progPct">0%</span>
+    </div>
+    <div class="bar-bg"><div class="bar-fill" id="progFill"></div></div>
+    <div class="logbox" id="logBox"></div>
+  </section>
+
+  <div class="err-box hidden" id="errorBox"></div>
+
+  <section id="resultsSection" class="hidden">
+    <div class="verdict-banner" id="verdictBanner">
+      <div>
+        <span class="badge" id="verdictBadge">PASS</span>
+        <div style="font-size:0.98rem; font-weight:700; margin-top:7px;" id="resultTitle">—</div>
+        <div class="brand-sub" id="resultSubtitle">—</div>
+      </div>
+      <div class="headline-stats" id="headlineStats"></div>
+    </div>
+
+    <div class="actions-bar" id="actionsBar"></div>
+
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="render">Comparison Render</button>
+        <button type="button" class="tab" data-tab="viewer">Interactive 3D Viewer</button>
+        <button type="button" class="tab" data-tab="svg">2D Mid-Slice SVG</button>
+        <button type="button" class="tab" data-tab="fusion">Fusion 360 Script</button>
+      </div>
+      <div class="panel" id="panel-render">
+        <img id="compareImg" alt="Actual vs Script comparison render" />
+      </div>
+      <div class="panel hidden" id="panel-viewer">
+        <div class="viewer-bar">
+          <span>Drag to orbit · Scroll to zoom · Switch between Actual CAD, Script Model, and 2D Slices</span>
+          <a id="viewerExtLink" href="#" target="_blank" rel="noopener">Open Fullscreen ↗</a>
+        </div>
+        <iframe class="viewer" id="viewerFrame" title="LAMINA Interactive 3D Comparison Viewer"></iframe>
+      </div>
+      <div class="panel hidden" id="panel-svg">
+        <div class="svg-frame">
+          <img id="midSvgImg" alt="Mid-slice 2D CAD cross-section" />
+        </div>
+      </div>
+      <div class="panel hidden" id="panel-fusion">
+        <div class="howto">
+          <strong>Run in Autodesk Fusion 360:</strong>
+          <ol>
+            <li>Open Fusion 360 → <strong>Utilities → Add-Ins → Scripts and Add-Ins</strong> (or press <code>Shift+S</code>).</li>
+            <li>Under <strong>My Scripts</strong>, click <strong>+ → Create</strong> (Python), paste the script below, and save.</li>
+            <li>Click <strong>Run</strong> to rebuild every 2D lamina into the 3D solid body.</li>
+          </ol>
+        </div>
+        <pre class="codebox" id="fusionPreview">Loading script…</pre>
+      </div>
+    </div>
+
+    <div class="metro-grid" id="metroGrid"></div>
+  </section>
+
+  <!-- Practical Use Cases Section -->
+  <section class="section" id="use-cases">
+    <div class="section-head">
+      <h2>Practical Uses &amp; Engineering Scope</h2>
+      <p>Built for slicing-based reverse engineering, sheet-stock manufacturing, and automated geometric verification.</p>
+    </div>
+
+    <div class="uses-grid">
+      <article class="use-card">
+        <div class="use-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+            <path d="M9 3v18"></path><path d="M15 3v18"></path><path d="M3 9h18"></path><path d="M3 15h18"></path>
+          </svg>
+        </div>
+        <h3>Mesh-to-CAD Reverse Engineering</h3>
+        <p>Converts raw <code>.stl</code>/<code>.obj</code> scans and neutral B-Reps into editable Fusion 360 sketches and solid extrusions with inner holes cleanly preserved.</p>
+      </article>
+
+      <article class="use-card">
+        <div class="use-icon" style="color:var(--brass);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+        </div>
+        <h3>Laminated 2D-to-3D Fabrication</h3>
+        <p>Extracts exact closed 2D cross-section loops and <code>.svg</code> templates ready for stacked laser cutting, waterjet profiling, or CNC sheet fabrication.</p>
+      </article>
+
+      <article class="use-card">
+        <div class="use-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 7v5l3 3"></path>
+          </svg>
+        </div>
+        <h3>Cavalieri Volume &amp; Feature QA</h3>
+        <p>Integrates volume across slices and validates Nyquist sampling and surface deviation (forward/reverse <code>p95</code> &amp; <code>3D IoU</code>) before manufacturing.</p>
+      </article>
+
+      <article class="use-card">
+        <div class="use-icon" style="color:var(--brass);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
+          </svg>
+        </div>
+        <h3>Portable Zero-Dep Python Scripts</h3>
+        <p>Every job emits a standalone Python 3.9+ STL generator alongside the Fusion 360 script, verified end-to-end against OpenCASCADE B-Rep solids.</p>
+      </article>
+    </div>
+
+    <div class="tradeoff-box">
+      <div class="tradeoff-col good">
+        <h4>Best Fit</h4>
+        <p>Stepped mechanical parts, diffusers, plates, housings, cellular lattices, and raw triangle meshes needing scripted 2D profile reconstruction or laminated sheet blueprints.</p>
+      </div>
+      <div class="tradeoff-col limit">
+        <h4>Honest Trade-Offs</h4>
+        <p>If you already have a clean <code>.step</code> file with smooth sculpted curves for Fusion 360, opening the STEP directly preserves NURBS smoothness without 2D layer stair-stepping.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Workflow Section -->
+  <section class="section" id="workflow">
+    <div class="section-head">
+      <h2>How LAMINA Works</h2>
+      <p>Three automated stages from raw 3D boundary representation to verified reconstruction code.</p>
+    </div>
+    <div class="workflow-grid">
+      <div class="wf-step">
+        <div class="wf-num">STEP 01</div>
+        <h3>Drop &amp; Analyze Geometry</h3>
+        <p>Reads B-Rep topology or meshes in double precision, detects horizontal planar steps, and chooses optimal layer thickness and grid resolution.</p>
+      </div>
+      <div class="wf-step">
+        <div class="wf-num">STEP 02</div>
+        <h3>2D Contour &amp; Slab Integration</h3>
+        <p>Cuts closed manifold loops via Simulation-of-Simplicity, simplifies corners, and coalesces identical prismatic cross-sections into clean slabs.</p>
+      </div>
+      <div class="wf-step">
+        <div class="wf-num">STEP 03</div>
+        <h3>Script, Compare &amp; Render</h3>
+        <p>Builds Fusion 360 and STL scripts, verifies watertightness and B-Rep validity, and renders bidirectional surface deviation maps.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>LAMINA CAD Studio · Pure Python + OpenCASCADE + Cavalieri Integration</span>
+    <span>Local processing engine — files stay on your machine</span>
+  </footer>
+</main>
+
+<script>
+(() => {
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const selectedChip = document.getElementById('selectedChip');
+  const runBtn = document.getElementById('runBtn');
+  const statusDot = document.getElementById('statusDot');
+  const serverStatus = document.getElementById('serverStatus');
+  const recentBar = document.getElementById('recentBar');
+
+  const progressCard = document.getElementById('progressCard');
+  const progStage = document.getElementById('progStage');
+  const progPct = document.getElementById('progPct');
+  const progFill = document.getElementById('progFill');
+  const logBox = document.getElementById('logBox');
+  const errorBox = document.getElementById('errorBox');
+  const resultsSection = document.getElementById('resultsSection');
+
+  const verdictBanner = document.getElementById('verdictBanner');
+  const verdictBadge = document.getElementById('verdictBadge');
+  const resultTitle = document.getElementById('resultTitle');
+  const resultSubtitle = document.getElementById('resultSubtitle');
+  const headlineStats = document.getElementById('headlineStats');
+  const actionsBar = document.getElementById('actionsBar');
+  const compareImg = document.getElementById('compareImg');
+  const viewerFrame = document.getElementById('viewerFrame');
+  const viewerExtLink = document.getElementById('viewerExtLink');
+  const midSvgImg = document.getElementById('midSvgImg');
+  const fusionPreview = document.getElementById('fusionPreview');
+  const metroGrid = document.getElementById('metroGrid');
+
+  let selectedFile = null;
+  let activeJobId = null;
+  let pollTimer = null;
+  let fusionScriptText = '';
+
+  function fmtNum(v, d = 2) {
+    if (v === null || v === undefined || Number.isNaN(v)) return '—';
+    return Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function fmtInt(v) {
+    if (v === null || v === undefined) return '—';
+    return Number(v).toLocaleString();
+  }
+  function fmtPct(v, d = 2) {
+    if (v === null || v === undefined) return '—';
+    return (Number(v) * 100).toFixed(d) + '%';
+  }
+  function collectOpts(fd) {
+    fd.append('axis', document.getElementById('optAxis').value);
+    fd.append('layers', document.getElementById('optLayers').value.trim());
+    fd.append('grid', document.getElementById('optGrid').value.trim());
+    fd.append('tolerance', document.getElementById('optTol').value.trim() || '0.05');
+    fd.append('uniform', document.getElementById('optAdaptive').checked ? 'false' : 'true');
+    fd.append('verify', document.getElementById('optVerify').checked ? 'true' : 'false');
+  }
+
+  async function initHealth() {
+    try {
+      const r = await fetch('/api/health');
+      await r.json();
+      statusDot.className = 'dot live';
+      serverStatus.textContent = 'Engine Ready';
+      serverStatus.style.color = 'var(--emerald)';
+      refreshRecent();
+    } catch (e) {
+      statusDot.className = 'dot off';
+      serverStatus.textContent = 'Offline';
+      serverStatus.style.color = 'var(--fail)';
+    }
+  }
+
+  async function refreshRecent() {
+    try {
+      const r = await fetch('/api/jobs');
+      const d = await r.json();
+      const jobs = d.jobs || [];
+      if (!jobs.length) { recentBar.classList.add('hidden'); return; }
+      recentBar.classList.remove('hidden');
+      recentBar.innerHTML = '<span style="font-size:0.78rem;color:var(--muted);">Recent Runs:</span>';
+      jobs.slice(0, 6).forEach(j => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'recent-pill' + (j.job_id === activeJobId ? ' active' : '');
+        const tag = j.verdict ? ` · ${j.verdict}` : ` · ${j.status}`;
+        b.textContent = `${j.filename}${tag}`;
+        b.onclick = () => attachJob(j.job_id);
+        recentBar.appendChild(b);
+      });
+    } catch (_) {}
+  }
+
+  function setBusy(busy) {
+    runBtn.disabled = busy;
+  }
+
+  async function uploadAndStart(file) {
+    if (!file) return;
+    selectedFile = file;
+    selectedChip.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+    selectedChip.classList.remove('hidden');
+    runBtn.classList.remove('hidden');
+
+    errorBox.classList.add('hidden');
+    resultsSection.classList.add('hidden');
+    progressCard.classList.remove('hidden');
+    progStage.textContent = 'Uploading ' + file.name + '…';
+    progPct.textContent = '2%';
+    progFill.style.width = '2%';
+    logBox.textContent = '';
+    setBusy(true);
+
+    const fd = new FormData();
+    fd.append('file', file);
+    collectOpts(fd);
+
+    try {
+      const res = await fetch('/api/jobs', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Upload failed');
+      attachJob(data.job_id);
+    } catch (err) {
+      showError(err.message);
+      setBusy(false);
+    }
+  }
+
+  function showError(msg) {
+    errorBox.textContent = 'Error: ' + msg;
+    errorBox.classList.remove('hidden');
+  }
+
+  function attachJob(jobId) {
+    activeJobId = jobId;
+    if (pollTimer) clearInterval(pollTimer);
+    progressCard.classList.remove('hidden');
+    errorBox.classList.add('hidden');
+    pollOnce();
+    pollTimer = setInterval(pollOnce, 500);
+  }
+
+  async function pollOnce() {
+    if (!activeJobId) return;
+    try {
+      const res = await fetch('/api/jobs/' + activeJobId);
+      const job = await res.json();
+      if (!res.ok) throw new Error(job.detail || 'Job lookup failed');
+
+      progStage.textContent = job.stage || job.status;
+      const pct = Math.max(0, Math.min(100, job.progress || 0));
+      progPct.textContent = pct + '%';
+      progFill.style.width = pct + '%';
+      logBox.textContent = (job.logs || []).join('\n');
+      logBox.scrollTop = logBox.scrollHeight;
+
+      if (job.status === 'done') {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        setBusy(false);
+        renderResults(job);
+        refreshRecent();
+      } else if (job.status === 'error') {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        setBusy(false);
+        showError(job.error || 'Job failed');
+        refreshRecent();
+      }
+    } catch (err) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      setBusy(false);
+      showError(err.message);
+    }
+  }
+
+  function renderResults(job) {
+    const r = job.result;
+    if (!r) return;
+    const m = r.meta, s = r.slicing, c = r.compare, d = r.diagnostics, v = r.verify, f = r.files, fn = r.filenames;
+    const u = m.units || 'mm';
+
+    resultsSection.classList.remove('hidden');
+    verdictBanner.className = 'verdict-banner ' + c.verdict;
+    verdictBadge.className = 'badge ' + c.verdict;
+    verdictBadge.textContent = c.verdict;
+    resultTitle.textContent = `${m.name} (${job.filename}) — completed in ${r.elapsed_s}s`;
+    resultSubtitle.textContent = c.note;
+
+    const volDelta = c.volume_original ? ((c.script_volume - c.volume_original) / c.volume_original * 100) : 0;
+    headlineStats.innerHTML = [
+      ['Script Vol Err', (volDelta >= 0 ? '+' : '') + volDelta.toFixed(2) + '%'],
+      ['Fwd p95', fmtNum(c.fwd_p95_mm, 3) + ' ' + u],
+      ['Rev p95', fmtNum(c.rev_p95_mm, 3) + ' ' + u],
+      ['3D IoU', fmtNum(c.iou, 3)],
+      ['Open Loops', String(c.open_contours)],
+    ].map(([k, val]) => `<div class="hstat"><div class="k">${k}</div><div class="v">${val}</div></div>`).join('');
+
+    actionsBar.innerHTML = '';
+    const addLinkBtn = (href, label, cls = 'btn') => {
+      const a = document.createElement('a');
+      a.href = href + '?download=1';
+      a.download = '';
+      a.className = cls;
+      a.textContent = label;
+      actionsBar.appendChild(a);
+    };
+    addLinkBtn(f.fusion_py, `⬇ ${fn.fusion_py}`, 'btn btn-primary');
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn btn-brass';
+    copyBtn.textContent = 'Copy Fusion 360 Script';
+    copyBtn.onclick = async () => {
+      try {
+        if (!fusionScriptText) {
+          fusionScriptText = await (await fetch(f.fusion_py)).text();
+        }
+        await navigator.clipboard.writeText(fusionScriptText);
+        copyBtn.textContent = '✔ Copied Fusion Script!';
+        setTimeout(() => { copyBtn.textContent = 'Copy Fusion 360 Script'; }, 2000);
+      } catch (e) {
+        copyBtn.textContent = 'Copy failed (use Download)';
+      }
+    };
+    actionsBar.appendChild(copyBtn);
+
+    addLinkBtn(f.python_py, `⬇ ${fn.python_py}`);
+    if (f.stl) addLinkBtn(f.stl, `⬇ ${fn.stl}`);
+    addLinkBtn(f.compare_png, `⬇ ${fn.compare_png}`);
+    addLinkBtn(f.mid_svg, `⬇ ${fn.mid_svg}`);
+
+    const bust = '?t=' + Date.now();
+    compareImg.src = f.compare_png + bust;
+    viewerFrame.src = f.viewer_html + bust;
+    viewerExtLink.href = f.viewer_html;
+    midSvgImg.src = f.mid_svg + bust;
+
+    fusionScriptText = '';
+    fusionPreview.textContent = 'Loading script preview…';
+    fetch(f.fusion_py).then(x => x.text()).then(txt => {
+      fusionScriptText = txt;
+      const lines = txt.split('\n');
+      if (lines.length > 180) {
+        fusionPreview.textContent = lines.slice(0, 140).join('\n') + `\n\n# ... (${lines.length - 140} more lines — click Copy or Download for full script) ...`;
+      } else {
+        fusionPreview.textContent = txt;
+      }
+    }).catch(() => { fusionPreview.textContent = 'Unable to preview script.'; });
+
+    const cards = [
+      {
+        title: 'Volume Integration',
+        rows: [
+          ['Original (' + m.volume_source + ')', fmtNum(c.volume_original, 2) + ` ${u}³`],
+          ['Cavalieri Voxel Sum', fmtNum(s.cavalieri_volume, 2) + ` ${u}³`],
+          ['Script Contour Model', fmtNum(c.script_volume, 2) + ` ${u}³`],
+          ['Volume Error', fmtPct(c.script_volume_error, 2)],
+        ],
+      },
+      {
+        title: 'Surface Accuracy',
+        rows: [
+          ['Forward mean / p95', `${fmtNum(c.fwd_mean_mm, 3)} / ${fmtNum(c.fwd_p95_mm, 3)} ${u}`],
+          ['Forward capture', fmtPct(c.fwd_capture, 1)],
+          ['Reverse mean / p95', `${fmtNum(c.rev_mean_mm, 3)} / ${fmtNum(c.rev_p95_mm, 3)} ${u}`],
+          ['Reverse capture', fmtPct(c.rev_capture, 1)],
+        ],
+      },
+      {
+        title: '2D Slicing & Topology',
+        rows: [
+          ['Axis & Mode', `${s.axis.toUpperCase()} (${s.adaptive ? 'adaptive planes' : 'uniform'})`],
+          ['Layers → Laminae', `${s.layers} slices → ${s.coalesced_laminae} slabs`],
+          ['Grid / Mean dw', `${s.grid}×${s.grid} / ${fmtNum(s.mean_dw, 3)} ${u}`],
+          ['Contours / Holes', `${s.min_contours}–${s.max_contours} (${s.holes} holes)`],
+          ['Nyquist / Designs', `${d.nyquist !== null ? fmtNum(d.nyquist, 1) + ' px' : '—'} · ${d.designs_captured.toUpperCase()}`],
+        ],
+      },
+    ];
+
+    if (v) {
+      const fb = v.fusion_brep || {};
+      const ps = v.python_stl || {};
+      cards.push({
+        title: 'Live Script & B-Rep Check',
+        rows: [
+          ['Python STL Output', `${fmtInt(ps.triangles)} tris (wt=${ps.is_watertight ? 'yes' : 'no'})`],
+          ['Python STL p95 (F/R)', `${fmtNum(ps.fwd_p95_mm, 3)} / ${fmtNum(ps.rev_p95_mm, 3)} ${u}`],
+          ['Fusion B-Rep Slabs', `${fb.slabs_built} built · invalid=${fb.invalid_slabs} · valid=${fb.brep_valid}`],
+          ['Fusion B-Rep Vol', `${fmtNum(fb.brep_volume, 1)} ${u}³ (${fmtPct(fb.volume_error, 2)})`],
+        ],
+      });
+    }
+
+    metroGrid.innerHTML = cards.map(card => `
+      <div class="mcard">
+        <h3>${card.title}</h3>
+        ${card.rows.map(([k, val]) => `<div class="mrow"><span class="mk">${k}</span><span class="mv">${val}</span></div>`).join('')}
+      </div>
+    `).join('');
+  }
+
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden'));
+      btn.classList.add('active');
+      document.getElementById('panel-' + btn.dataset.tab).classList.remove('hidden');
+    });
+  });
+
+  dropzone.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    fileInput.click();
+  });
+  dropzone.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button')) {
+      e.preventDefault();
+      fileInput.click();
+    }
+  });
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('dragover');
+  });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      uploadAndStart(e.dataTransfer.files[0]);
+    }
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files && fileInput.files.length > 0) {
+      uploadAndStart(fileInput.files[0]);
+    }
+  });
+  runBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (selectedFile) uploadAndStart(selectedFile);
+  });
+
+  initHealth();
+})();
+</script>
+</body>
+</html>

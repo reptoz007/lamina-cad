@@ -1,0 +1,39 @@
+# Python caches & environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Generated outputs & runtime job data
+lamina_output/
+lamina_web_jobs/
+*.stl
+*.obj
+*.step
+*.stp
+*.iges
+*.igs
+*.brep
+*.brp
+*.pdf
+*.png
+*.svg
+!docs/*.png
+
+# Unrelated scratch / legacy folders in workspace root
+chennai-stay-finder/
+grok-workspace/
+scripts/
+version_1/
+version_2/
+FINAL_TECHNICAL_REPORT.md
+LAMINA_README.md
+
+# Editor & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
